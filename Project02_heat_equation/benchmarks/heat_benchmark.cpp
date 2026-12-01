@@ -24,7 +24,7 @@ struct HeatDiffusionConfig {
     int steps;
     int experiment_count;
     double dt;
-    std::size_t max_threads;
+    std::size_t max_partitions;
     int threads_per_block;
 };
 
@@ -48,7 +48,7 @@ enum class ErrorExperimentType {
 };
 enum class PerformanceExperimentType {
     Parallel,
-    Cuda,
+    Strip,
 };
 
 struct ErrorMetrics {
@@ -86,7 +86,6 @@ static ErrorMetrics compute_error_metrics(const std::vector<double>& expected,
         rmse,
     };
 }
-
 }  // namespace
 
 // ============================================================================
@@ -304,10 +303,10 @@ static void run(const std::string& data, const std::string& experiment_name,
 }  // namespace error_experiment
 
 // ============================================================================
-// 多线程实验
+// CPU性能实验
 // ============================================================================
 
-namespace parallel_experiment {
+namespace performance_experiment {
 
 heat_diffusion::Grid2D parallel_grid{
     1024,
@@ -320,25 +319,49 @@ HeatDiffusionConfig parallel_config{
     parallel_grid, heat_diffusion::InitialField::SineMode, 128, 1e-5, 512, 7, 0.01, 12, 16,
 };
 
+heat_diffusion::Grid2D strip_grid{
+    2048,
+    2048,
+    1.0 / 2047,
+    1.0 / 2047,
+};
+
+HeatDiffusionConfig strip_config{
+    strip_grid, heat_diffusion::InitialField::SineMode, 128, 1e-5, 64, 7, 1e-8, 16, 16,
+};
+
 static double benchmark(heat_diffusion::TemperatureField& bench_field,
                         heat_diffusion::NuemricalWorkspace& workspace, const int steps,
-                        const std::size_t thread_count) {
-    const auto start = std::chrono::steady_clock::now();
-    bench_field.numerical_solve_parallel(workspace, steps, thread_count);
-    const auto end = std::chrono::steady_clock::now();
-    return std::chrono::duration<double>(end - start).count();
+                        const std::size_t partition_count,
+                        const PerformanceExperimentType& experiment_type) {
+    switch (experiment_type) {
+        case PerformanceExperimentType::Parallel: {
+            const auto start = std::chrono::steady_clock::now();
+            bench_field.numerical_solve_parallel(workspace, steps, partition_count);
+            const auto end = std::chrono::steady_clock::now();
+            return std::chrono::duration<double>(end - start).count();
+        }
+
+        case PerformanceExperimentType::Strip: {
+            const auto start = std::chrono::steady_clock::now();
+            bench_field.numerical_solve_column_strips(workspace, steps, partition_count);
+            const auto end = std::chrono::steady_clock::now();
+            return std::chrono::duration<double>(end - start).count();
+        }
+    }
 }
 
 static void run(const std::string& data, const std::string& experiment_name,
-                const std::string& filename, const HeatDiffusionConfig& experience_config) {
+                const std::string& filename, const HeatDiffusionConfig& experience_config,
+                const PerformanceExperimentType& experiment_type) {
     std::ofstream csv =
         common::create_result_csv(PROJECT02_SOURCE_DIR, data, experiment_name, filename);
-    csv << "threads,nx,ny,thermal_diffusivity,dt,steps,ns_per_calu\n";
+    csv << "partition_cout,nx,ny,thermal_diffusivity,dt,steps,ns_per_calu\n";
 
     std::cout << std::setprecision(10);
     csv << std::setprecision(10);
 
-    std::size_t max_threads = experience_config.max_threads;
+    std::size_t max_partitions = experience_config.max_partitions;
     std::size_t calu_counts =
         experience_config.gird.nx * experience_config.gird.ny * experience_config.steps;
 
@@ -361,22 +384,22 @@ static void run(const std::string& data, const std::string& experiment_name,
     std::cout << "*******************          *********************" << '\n';
     std::cout << '\n';
 
-    for (std::size_t thread_count = 1; thread_count <= max_threads; ++thread_count) {
+    for (std::size_t partition_count = 1; partition_count <= max_partitions; ++partition_count) {
         bench_field = initial_field;
-        double run_time_second =
-            benchmark(bench_field, workspace, experience_config.steps, thread_count);
+        double run_time_second = benchmark(bench_field, workspace, experience_config.steps,
+                                           partition_count, experiment_type);
 
         double ns_per_calu = run_time_second * 1e9 / calu_counts;
-        std::cout << "thread_count: " << thread_count << '\n';
+        std::cout << "partition_count: " << partition_count << '\n';
         std::cout << "ns_per_calu: " << ns_per_calu << '\n';
         std::cout << '\n';
-        csv << thread_count << ',' << experience_config.gird.nx << ',' << experience_config.gird.ny
-            << ',' << experience_config.thermal_diffusivity << ',' << experience_config.dt << ','
-            << experience_config.steps << ',' << ns_per_calu << '\n';
+        csv << partition_count << ',' << experience_config.gird.nx << ','
+            << experience_config.gird.ny << ',' << experience_config.thermal_diffusivity << ','
+            << experience_config.dt << ',' << experience_config.steps << ',' << ns_per_calu << '\n';
     }
 }
 
-}  // namespace parallel_experiment
+}  // namespace performance_experiment
 
 // ============================================================================
 // Cuda实验
@@ -467,17 +490,14 @@ static void run(const std::string& data, const std::string& experiment_name,
 }
 }  // namespace cuda_experiment
 
-
-
-
-
-
 int main() {
     auto data = common::make_run_timestamp();
-    std::string experiment_name = "cuda_experiment";
-    std::string filename = "cuda_experiment";
+    std::string experiment_name = "performance_experiment";
+    std::string filename = "Strip_experiment";
 
     const ErrorExperimentType error_experiment_type = ErrorExperimentType::CudaAccuracy;
+    const PerformanceExperimentType performance_experiment_type = PerformanceExperimentType::Strip;
 
-    cuda_experiment::run(data, experiment_name, filename, cuda_experiment::cuda_config);
+    performance_experiment::run(data, experiment_name, filename,
+                                performance_experiment::strip_config, performance_experiment_type);
 }

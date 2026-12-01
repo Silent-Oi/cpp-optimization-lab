@@ -186,8 +186,8 @@ void TemperatureField::numerical_solve_step(NuemricalWorkspace& workspace, const
 }
 
 void TemperatureField::numerical_solve_step_column_strips(NuemricalWorkspace& workspace,
-                                                          const std::size_t column_strip,
-                                                          const std::size_t column_strip_count) {
+                                                          const std::size_t begin,
+                                                          const std::size_t end) {
     const std::size_t number_y = grid_.ny;
     const std::size_t number_x = grid_.nx;
     const double rx = workspace.rx;
@@ -198,26 +198,8 @@ void TemperatureField::numerical_solve_step_column_strips(NuemricalWorkspace& wo
 
     std::size_t k = 1;
 
-    for (; k < column_strip_count - 1; ++k) {
-        for (std::size_t j = 1; j < number_y - 1; ++j) {
-            for (std::size_t i = 1 + (k - 1) * column_strip; i < 1 + k * column_strip; ++i) {
-                std::size_t index = j * number_x + i;
-
-                double orign_temperature = old_temperature[index];
-                double left_temperature = old_temperature[index - 1];
-                double right_temperature = old_temperature[index + 1];
-                double down_temperature = old_temperature[index - number_x];
-                double up_temperature = old_temperature[index + number_x];
-
-                new_temperature[index] = rc * orign_temperature +
-                                         rx * (right_temperature + left_temperature) +
-                                         ry * (up_temperature + down_temperature);
-            }
-        }
-    }
-
     for (std::size_t j = 1; j < number_y - 1; ++j) {
-        for (std::size_t i = 1 + k * column_strip; i < number_x - 1; ++i) {
+        for (std::size_t i = begin; i < end; ++i) {
             std::size_t index = j * number_x + i;
 
             double orign_temperature = old_temperature[index];
@@ -251,16 +233,23 @@ void TemperatureField::numerical_solve_column_strips(NuemricalWorkspace& workspa
     }
 
     const std::size_t number_x = grid_.nx;
+    const std::size_t colum_calu = number_x - 2;
 
-    if (column_strip_count > number_x - 2) {
-        throw std::invalid_argument("列带太多了");
-    }
+    const std::size_t strip_require = std::min(colum_calu, column_strip_count);
 
-    const std::size_t column_strip =
-        (number_x - 2) / column_strip_count + ((number_x - 2) % column_strip_count != 0);
+    const std::size_t column_range = colum_calu / strip_require;
+    const std::size_t remainder = colum_calu % strip_require;
 
-    for (std::size_t i = 0; i < steps; ++i) {
-        numerical_solve_step_column_strips(workspace, column_strip, column_strip_count);
+    std::size_t begin_column;
+    std::size_t end_column;
+
+    for (std::size_t j = 0; j < steps; ++j) {
+        begin_column = 1;
+        for (std::size_t i = 0; i < strip_require; ++i) {
+            end_column = begin_column + column_range + (i < remainder ? 1 : 0);
+            numerical_solve_step_column_strips(workspace, begin_column, end_column);
+            begin_column = end_column;
+        }
         temperature_.swap(workspace.temperature_cache);
     }
 }

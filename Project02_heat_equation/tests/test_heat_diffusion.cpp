@@ -130,8 +130,8 @@ void test_numerical_solve_cuda(const double thermal_diffusivity, const double dt
     }
 }
 
-void test_numerical_solve_strips(const double thermal_diffusivity, const int steps, const double dt,
-                                 const std::size_t column_strip, const double tolerance) {
+void test_numerical_solve_strips(const double thermal_diffusivity, const double dt, const int steps,
+                                 const std::size_t column_strip_count, const double tolerance) {
     TemperatureField test_field(test_gird, heat_diffusion::InitialField::SineMode, 16);
     TemperatureField numerical_field = test_field;
     TemperatureField strips_field = test_field;
@@ -139,7 +139,7 @@ void test_numerical_solve_strips(const double thermal_diffusivity, const int ste
     NuemricalWorkspace workspace = test_field.make_numerical_workspace(thermal_diffusivity, dt);
 
     numerical_field.numerical_solve(workspace, steps);
-    strips_field.numerical_solve_column_strips(workspace, steps, column_strip);
+    strips_field.numerical_solve_column_strips(workspace, steps, column_strip_count);
 
     const std::vector<double>& numerical_result = numerical_field.get_temperature();
     const std::vector<double>& strips_result = strips_field.get_temperature();
