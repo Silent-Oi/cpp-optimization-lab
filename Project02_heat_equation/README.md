@@ -2,7 +2,7 @@
 
 > Two-dimensional heat diffusion, numerical verification, and CPU/GPU execution.
 
-**前四阶段已完成。CPU 与 CUDA 差分求解器已通过数值对照，当前进入第五阶段的执行成本分析与优化。**
+**前五阶段已完成。CPU 与 CUDA 差分求解器已通过数值对照，CUDA 版本已完成逐步提交与 Graph 提交的计时实验。第六阶段研究 CPU 缓存分块、GPU 块内协作加载和两步时间分块。**
 
 ## 项目成果
 
@@ -14,7 +14,7 @@
 
 ## 技术路线与当前入口
 
-当前实验从已有的 512 步求解计时接入，先测量 GPU 连续推进占整次求解的时间比例。实验起点与完成条件见[第五阶段](docs/roadmap.md#5-cpugpu-执行成本与瓶颈优化)。
+[`heat_main`](apps/heat_diffusion_main.cpp) 比较同一次 Graph 求解的完整耗时与设备推进段耗时。提交方式的对照结果见[第五阶段](docs/roadmap.md#5-cpugpu-执行成本与瓶颈优化)。当前从单线程 CPU 整行扫描与列带扫描的对照开始，后续 CUDA 实验及完成条件见[第六阶段](docs/roadmap.md#6-cpu-与-cuda-五点差分优化)。
 
 已实现双线性温度插值、固定正负色标、RGFW 窗口、固定时间步推进及单节点温度交互。CPU 与 CUDA 实现统一接入 `heat_core`；构建本项目需要 CUDA Toolkit。
 

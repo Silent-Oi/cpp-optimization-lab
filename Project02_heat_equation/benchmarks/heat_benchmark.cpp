@@ -467,6 +467,11 @@ static void run(const std::string& data, const std::string& experiment_name,
 }
 }  // namespace cuda_experiment
 
+
+
+
+
+
 int main() {
     auto data = common::make_run_timestamp();
     std::string experiment_name = "cuda_experiment";

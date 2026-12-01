@@ -11,7 +11,7 @@
 - **稀疏矩阵与高性能计算**：数值方法、稀疏数据结构、迭代求解、内存访问与 CPU/GPU 并行计算。
 - **路径追踪与图形渲染**：几何求交、光照与采样、图像生成、空间加速结构与并行渲染。
 
-以稀疏 Poisson 求解器作为中期作品，以高性能 CPU 路径追踪器作为最终整合作品，逐步建立独立实现、解释和扩展程序的能力。
+P3 研究磁光光子晶体的单向边缘态，将高性能稀疏求解用于电磁频谱与能流可视化。P4 开发一个高性能路径追踪器，在同一作品中学习光照传输、采样、几何加速和并行渲染。
 
 ## 当前项目
 
@@ -19,11 +19,11 @@
 
 批量计算大量参数不同的欠阻尼振子，包含 AoS/SoA、自动向量化、简单多线程、五组性能实验和相空间显示。已于 2026-10-09 正式结束，详见[项目评价与已知局限](Project01_batch_oscillator/docs/project_evaluation.md)。
 
-当前推进 [Project02 — CPU/CUDA Heat Equation](Project02_heat_equation/README.md)。CPU 单线程、多线程与 CUDA 后端均已实现，可在交互窗口中对温度场进行单点加热或冷却。前四阶段已完成，当前进入 CPU/GPU 执行成本分析。构建 Project02 需要 CUDA Toolkit。
+当前推进 [Project02 — CPU/CUDA Heat Equation](Project02_heat_equation/README.md)。CPU 单线程、多线程与 CUDA 后端均已实现，可在交互窗口中对温度场进行单点加热或冷却。前五阶段已完成，第六阶段研究五点差分在 CPU 与 CUDA 上的空间和时间分块。构建 Project02 需要 CUDA Toolkit。
 
 ## 技术路线
 
-CUDA 从 P2 的规则网格扩散延伸到 P3 的稀疏矩阵运算与迭代求解。图形路线从 P4 的 CPU 光线追踪器起步，P5 引入 CUDA 像素采样，随后在同一个渲染器中研究 BVH 遍历与 CPU/GPU 性能。各项目的目标与阶段安排见[技术路线](docs/roadmap.md)。
+CUDA 从 P2 的规则网格扩散延伸到 P3 的稀疏电磁求解与 P4 的并行渲染。各项目的目标与当前进度见[技术路线](docs/roadmap.md)。
 
 ## 仓库结构
 
@@ -31,7 +31,7 @@ CUDA 从 P2 的规则网格扩散延伸到 P3 的稀疏矩阵运算与迭代求�
 cpp-optimization-lab/
 ├─ Project00_common/             # 公共组件入口
 ├─ Project01_batch_oscillator/   # 欠阻尼振子
-├─ Project02_heat_equation/     # CPU/CUDA 热扩散（前四阶段完成）
+├─ Project02_heat_equation/     # CPU/CUDA 热扩散（前五阶段完成）
 ├─ docs/
 │  └─ roadmap.md                 # 总体技术路线
 ├─ CMakeLists.txt

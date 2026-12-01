@@ -108,7 +108,7 @@ void test_numerical_solve_step_cuda(const double thermal_diffusivity, const doub
 }
 
 void test_numerical_solve_cuda(const double thermal_diffusivity, const double dt, const int steps,
-                                    const int threads_per_block, const double tolerance) {
+                               const int threads_per_block, const double tolerance) {
     TemperatureField test_temperature_field(test_gird, heat_diffusion::InitialField::SineMode, 16);
 
     TemperatureField numerical_temperature_field = test_temperature_field;
@@ -130,5 +130,25 @@ void test_numerical_solve_cuda(const double thermal_diffusivity, const double dt
     }
 }
 
+void test_numerical_solve_strips(const double thermal_diffusivity, const int steps, const double dt,
+                                 const std::size_t column_strip, const double tolerance) {
+    TemperatureField test_field(test_gird, heat_diffusion::InitialField::SineMode, 16);
+    TemperatureField numerical_field = test_field;
+    TemperatureField strips_field = test_field;
+
+    NuemricalWorkspace workspace = test_field.make_numerical_workspace(thermal_diffusivity, dt);
+
+    numerical_field.numerical_solve(workspace, steps);
+    strips_field.numerical_solve_column_strips(workspace, steps, column_strip);
+
+    const std::vector<double>& numerical_result = numerical_field.get_temperature();
+    const std::vector<double>& strips_result = strips_field.get_temperature();
+
+    std::size_t node_count = test_gird.nx * test_gird.ny;
+
+    for (std::size_t i = 0; i < node_count; ++i) {
+        common::expect_near(numerical_result[i], strips_result[i], tolerance);
+    }
+}
 
 }  // namespace heat_diffusion

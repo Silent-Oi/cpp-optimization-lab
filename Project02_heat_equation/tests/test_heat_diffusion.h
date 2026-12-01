@@ -17,4 +17,7 @@ void test_numerical_solve_step_cuda(const double thermal_diffusivity, const doub
 void test_numerical_solve_cuda(const double thermal_diffusivity, const double dt, const int steps,
                                const int threads_per_block, const double tolerance);
 
+void test_numerical_solve_strips(const double thermal_diffusivity, const int steps, const double dt,
+                                 const std::size_t column_strip, const double tolerance);
+
 }  // namespace heat_diffusion

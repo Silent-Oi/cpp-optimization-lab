@@ -1,5 +1,5 @@
 #include "heat_diffusion.h"
-#include "cuda_heat_diffusion.h"
+
 #include <algorithm>
 #include <barrier>
 #include <cmath>
@@ -8,6 +8,8 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include "cuda_heat_diffusion.h"
 #include "state.h"
 
 namespace {
@@ -183,6 +185,54 @@ void TemperatureField::numerical_solve_step(NuemricalWorkspace& workspace, const
     }
 }
 
+void TemperatureField::numerical_solve_step_column_strips(NuemricalWorkspace& workspace,
+                                                          const std::size_t column_strip,
+                                                          const std::size_t column_strip_count) {
+    const std::size_t number_y = grid_.ny;
+    const std::size_t number_x = grid_.nx;
+    const double rx = workspace.rx;
+    const double ry = workspace.ry;
+    const double rc = workspace.rc;
+    const double* __restrict old_temperature = temperature_.data();
+    double* __restrict new_temperature = workspace.temperature_cache.data();
+
+    std::size_t k = 1;
+
+    for (; k < column_strip_count - 1; ++k) {
+        for (std::size_t j = 1; j < number_y - 1; ++j) {
+            for (std::size_t i = 1 + (k - 1) * column_strip; i < 1 + k * column_strip; ++i) {
+                std::size_t index = j * number_x + i;
+
+                double orign_temperature = old_temperature[index];
+                double left_temperature = old_temperature[index - 1];
+                double right_temperature = old_temperature[index + 1];
+                double down_temperature = old_temperature[index - number_x];
+                double up_temperature = old_temperature[index + number_x];
+
+                new_temperature[index] = rc * orign_temperature +
+                                         rx * (right_temperature + left_temperature) +
+                                         ry * (up_temperature + down_temperature);
+            }
+        }
+    }
+
+    for (std::size_t j = 1; j < number_y - 1; ++j) {
+        for (std::size_t i = 1 + k * column_strip; i < number_x - 1; ++i) {
+            std::size_t index = j * number_x + i;
+
+            double orign_temperature = old_temperature[index];
+            double left_temperature = old_temperature[index - 1];
+            double right_temperature = old_temperature[index + 1];
+            double down_temperature = old_temperature[index - number_x];
+            double up_temperature = old_temperature[index + number_x];
+
+            new_temperature[index] = rc * orign_temperature +
+                                     rx * (right_temperature + left_temperature) +
+                                     ry * (up_temperature + down_temperature);
+        }
+    }
+}
+
 void TemperatureField::numerical_solve(NuemricalWorkspace& workspace, const int steps) {
     if (steps < 0) {
         throw std::invalid_argument("step must be non-negative");
@@ -190,6 +240,27 @@ void TemperatureField::numerical_solve(NuemricalWorkspace& workspace, const int 
 
     for (std::size_t i = 0; i < steps; ++i) {
         numerical_solve_step(workspace);
+        temperature_.swap(workspace.temperature_cache);
+    }
+}
+
+void TemperatureField::numerical_solve_column_strips(NuemricalWorkspace& workspace, const int steps,
+                                                     const std::size_t column_strip_count) {
+    if (steps < 0) {
+        throw std::invalid_argument("step must be non-negative");
+    }
+
+    const std::size_t number_x = grid_.nx;
+
+    if (column_strip_count > number_x - 2) {
+        throw std::invalid_argument("列带太多了");
+    }
+
+    const std::size_t column_strip =
+        (number_x - 2) / column_strip_count + ((number_x - 2) % column_strip_count != 0);
+
+    for (std::size_t i = 0; i < steps; ++i) {
+        numerical_solve_step_column_strips(workspace, column_strip, column_strip_count);
         temperature_.swap(workspace.temperature_cache);
     }
 }
