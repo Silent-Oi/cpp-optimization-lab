@@ -199,18 +199,14 @@ void TemperatureField::numerical_solve_step_column_strips(NuemricalWorkspace& wo
     std::size_t k = 1;
 
     for (std::size_t j = 1; j < number_y - 1; ++j) {
+        const double* row = old_temperature + j * number_x;
+        const double* row_next = row + number_x;
+        const double* row_prev = row - number_x;
+
+        double* row_new = new_temperature + j * number_x;
         for (std::size_t i = begin; i < end; ++i) {
-            std::size_t index = j * number_x + i;
-
-            double orign_temperature = old_temperature[index];
-            double left_temperature = old_temperature[index - 1];
-            double right_temperature = old_temperature[index + 1];
-            double down_temperature = old_temperature[index - number_x];
-            double up_temperature = old_temperature[index + number_x];
-
-            new_temperature[index] = rc * orign_temperature +
-                                     rx * (right_temperature + left_temperature) +
-                                     ry * (up_temperature + down_temperature);
+            row_new[i] =
+                rc * row[i] + rx * (row[i - 1] + row[i + 1]) + ry * (row_next[i] + row_prev[i]);
         }
     }
 }
@@ -232,6 +228,10 @@ void TemperatureField::numerical_solve_column_strips(NuemricalWorkspace& workspa
         throw std::invalid_argument("step must be non-negative");
     }
 
+    if (column_strip_count == 0) {
+        throw std::invalid_argument("column_strip_count must be positive");
+    }
+
     const std::size_t number_x = grid_.nx;
     const std::size_t colum_calu = number_x - 2;
 
@@ -240,13 +240,10 @@ void TemperatureField::numerical_solve_column_strips(NuemricalWorkspace& workspa
     const std::size_t column_range = colum_calu / strip_require;
     const std::size_t remainder = colum_calu % strip_require;
 
-    std::size_t begin_column;
-    std::size_t end_column;
-
     for (std::size_t j = 0; j < steps; ++j) {
-        begin_column = 1;
+        std::size_t begin_column = 1;
         for (std::size_t i = 0; i < strip_require; ++i) {
-            end_column = begin_column + column_range + (i < remainder ? 1 : 0);
+            const std::size_t end_column = begin_column + column_range + (i < remainder ? 1 : 0);
             numerical_solve_step_column_strips(workspace, begin_column, end_column);
             begin_column = end_column;
         }
