@@ -410,37 +410,45 @@ namespace cuda_experiment {
 struct CudaTiming {
     double total_time_ns;
     float kernel_time_ns;
+    double tiled_total_time_ns;
+    float tiled_kernel_time_ns;
 };
 
 heat_diffusion::Grid2D cuda_grid{
-    1024,
-    1024,
-    1.0 / 1023,
-    1.0 / 1023,
+    4096,
+    4096,
+    1.0 / 4095,
+    1.0 / 4095,
 };
 
 HeatDiffusionConfig cuda_config{
-    cuda_grid, heat_diffusion::InitialField::SineMode, 128, 1e-5, 512, 7, 0.01, 12, 16,
+    cuda_grid, heat_diffusion::InitialField::SineMode, 128, 1e-5, 512, 4, 0.001, 12, 128,
 };
 
 static CudaTiming benchmark(heat_diffusion::TemperatureField& bench_field,
                             heat_diffusion::NuemricalWorkspace& workspace, const int steps,
                             const int threads_per_block) {
-    const auto start = std::chrono::steady_clock::now();
+    heat_diffusion::TemperatureField tiled_bench_filed = bench_field;
+
+    auto start = std::chrono::steady_clock::now();
     float kernel_time_ns = bench_field.numerical_solve_cuda(workspace, steps, threads_per_block);
-    const auto end = std::chrono::steady_clock::now();
+    auto end = std::chrono::steady_clock::now();
     double total_time_ns = std::chrono::duration<double>(end - start).count() * 1e9;
-    return {
-        total_time_ns,
-        kernel_time_ns,
-    };
+
+    start = std::chrono::steady_clock::now();
+    float tiled_kernel_time_ns = tiled_bench_filed.numerical_solve_cuda_tiled(workspace, steps);
+    end = std::chrono::steady_clock::now();
+    double tiled_total_time_ns = std::chrono::duration<double>(end - start).count() * 1e9;
+
+    return {total_time_ns, kernel_time_ns, tiled_total_time_ns, tiled_kernel_time_ns};
 }
 
 static void run(const std::string& data, const std::string& experiment_name,
                 const std::string& filename, const HeatDiffusionConfig& experience_config) {
     std::ofstream csv =
         common::create_result_csv(PROJECT02_SOURCE_DIR, data, experiment_name, filename);
-    csv << "threads,nx,ny,thermal_diffusivity,dt,steps,total_ns_per_calu,kernel_ns_per_calu\n";
+    csv << "threads,nx,ny,thermal_diffusivity,dt,steps,total_ns_per_calu,kernel_ns_per_calu,tiled_"
+           "total_time_ns,tiled_kernel_time_ns\n";
 
     std::cout << std::setprecision(10);
     csv << std::setprecision(10);
@@ -469,6 +477,8 @@ static void run(const std::string& data, const std::string& experiment_name,
     std::cout << "*******************          *********************" << '\n';
     std::cout << '\n';
 
+    benchmark(bench_field, workspace, experience_config.steps, threads_per_block);
+
     for (std::size_t i = 0; i < experiment_count; ++i) {
         bench_field = initial_field;
         CudaTiming cuda_time =
@@ -476,14 +486,19 @@ static void run(const std::string& data, const std::string& experiment_name,
 
         double total_ns_per_calu = cuda_time.total_time_ns / calu_counts;
         double kernel_ns_per_calu = cuda_time.kernel_time_ns / calu_counts;
+        double tiled_total_time_ns = cuda_time.tiled_total_time_ns / calu_counts;
+        double tiled_kernel_time_ns = cuda_time.tiled_kernel_time_ns / calu_counts;
         std::cout << "threads_per_block: " << threads_per_block << '\n';
         std::cout << "total_ns_per_calu: " << total_ns_per_calu << '\n';
         std::cout << "kernel_ns_per_calu: " << kernel_ns_per_calu << '\n';
+        std::cout << "tiled_total_time_ns: " << tiled_total_time_ns << '\n';
+        std::cout << "tiled_kernel_time_ns: " << tiled_kernel_time_ns << '\n';
         std::cout << '\n';
         csv << threads_per_block << ',' << experience_config.gird.nx << ','
             << experience_config.gird.ny << ',' << experience_config.thermal_diffusivity << ','
             << experience_config.dt << ',' << experience_config.steps << ',' << total_ns_per_calu
-            << ',' << kernel_ns_per_calu << '\n';
+            << ',' << kernel_ns_per_calu << ',' << tiled_total_time_ns << ','
+            << tiled_kernel_time_ns << '\n';
 
         threads_per_block = threads_per_block * 2;
     }
@@ -492,12 +507,11 @@ static void run(const std::string& data, const std::string& experiment_name,
 
 int main() {
     auto data = common::make_run_timestamp();
-    std::string experiment_name = "performance_experiment";
-    std::string filename = "Strip_experiment";
+    std::string experiment_name = "cuda_experiment";
+    std::string filename = "cuda_experiment";
 
     const ErrorExperimentType error_experiment_type = ErrorExperimentType::CudaAccuracy;
     const PerformanceExperimentType performance_experiment_type = PerformanceExperimentType::Strip;
 
-    performance_experiment::run(data, experiment_name, filename,
-                                performance_experiment::strip_config, performance_experiment_type);
+    cuda_experiment::run(data, experiment_name, filename, cuda_experiment::cuda_config);
 }

@@ -96,6 +96,7 @@ __global__ void heat_diffusion_step_tiled_kernel(double* old_temperature, double
     }
 }
 
+
 }  // namespace
 
 namespace heat_diffusion {
