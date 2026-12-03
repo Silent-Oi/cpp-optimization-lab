@@ -39,17 +39,56 @@ __global__ void heat_diffusion_step_tiled_kernel(double* old_temperature, double
                                                  const std::size_t number_x,
                                                  const std::size_t number_y, const double rx,
                                                  const double ry, const double rc) {
+    __shared__ double tile[6][34];
+
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
     const int j = blockIdx.y * blockDim.y + threadIdx.y;
 
-    if (i > 0 && i < number_x - 1 && j > 0 && j < number_y - 1) {
-        const std::size_t index = j * number_x + i;
+    const int ti = threadIdx.x;
+    const int tj = threadIdx.y;
 
-        double orign_temperature = old_temperature[index];
-        double left_temperature = old_temperature[index - 1];
-        double right_temperature = old_temperature[index + 1];
-        double down_temperature = old_temperature[index - number_x];
-        double up_temperature = old_temperature[index + number_x];
+    const std::size_t index = j * number_x + i;
+
+    if (ti > 0 && ti < 31 && tj > 0 && tj < 3 && i < number_x && j < number_y) {
+        tile[tj + 1][ti + 1] = old_temperature[index];
+    }
+
+    if (tj == 0 && i < number_x && j < number_y) {
+        if (j > 0) {
+            tile[tj][ti + 1] = old_temperature[index - number_x];
+        }
+        tile[tj + 1][ti + 1] = old_temperature[index];
+    }
+
+    if (ti == 31 && i < number_x && j < number_y) {
+        if (i < number_x - 1) {
+            tile[tj + 1][ti + 2] = old_temperature[index + 1];
+        }
+        tile[tj + 1][ti + 1] = old_temperature[index];
+    }
+
+    if (tj == 3 && i < number_x && j < number_y) {
+        if (j < number_y - 1) {
+            tile[tj + 2][ti + 1] = old_temperature[index + number_x];
+        }
+        tile[tj + 1][ti + 1] = old_temperature[index];
+    }
+
+    if (ti == 0 && i < number_x && j < number_y) {
+        if (i > 0) {
+            tile[tj + 1][ti] = old_temperature[index - 1];
+        }
+        tile[tj + 1][ti + 1] = old_temperature[index];
+    }
+
+    __syncthreads();
+
+    if (i > 0 && i < number_x - 1 && j > 0 && j < number_y - 1) {
+        double orign_temperature = tile[tj + 1][ti + 1];
+        double left_temperature = tile[tj + 1][ti];
+        double right_temperature = tile[tj + 1][ti + 2];
+        double down_temperature = tile[tj + 2][ti + 1];
+        double up_temperature = tile[tj][ti + 1];
 
         new_temperature[index] = rc * orign_temperature +
                                  rx * (right_temperature + left_temperature) +
