@@ -25,6 +25,11 @@ class TemperatureField {
                                    double*& new_temperature, const int block_count,
                                    const int threads_per_block, const int step,
                                    cudaStream_t stream);
+
+    void numerical_solve_step_cuda_tiled(NuemricalWorkspace& workspace, double*& old_temperature,
+                                         double*& new_temperature, const dim3 gird,
+                                         const dim3 block, const int step, cudaStream_t stream);
+
     void numerical_solve_step(NuemricalWorkspace& workspace, const std::size_t begin,
                               const std::size_t end);
 
@@ -34,6 +39,8 @@ class TemperatureField {
     void numerical_solve(NuemricalWorkspace& workspace, const int steps);
     void numerical_solve_column_strips(NuemricalWorkspace& workspace, const int steps,
                                        const std::size_t column_strip_count);
+
+    float numerical_solve_cuda_tiled(NuemricalWorkspace& workspace, const int steps);
 
     float numerical_solve_cuda(NuemricalWorkspace& workspace, const int steps,
                                const int threads_per_block);

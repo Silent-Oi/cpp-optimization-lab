@@ -16,5 +16,7 @@ int main() {
     //heat_diffusion::test_numberical_solve_parallel(thermal_diffusivity, steps, dt, thread_count,tolerance);
     //heat_diffusion::test_numerical_solve_step_cuda(thermal_diffusivity, dt, 128, tolerance);
     //heat_diffusion::test_numerical_solve_cuda(thermal_diffusivity, dt, steps, 211, tolerance);
-    heat_diffusion::test_numerical_solve_strips(thermal_diffusivity, dt, steps, 4, tolerance);
+    //heat_diffusion::test_numerical_solve_strips(thermal_diffusivity, dt, steps, 4, tolerance);
+    heat_diffusion::test_numerical_solve_step_cuda_tiled(thermal_diffusivity, dt, tolerance);
+    heat_diffusion::test_numerical_solve_cuda_tiled(thermal_diffusivity, dt, steps, tolerance);
 }
